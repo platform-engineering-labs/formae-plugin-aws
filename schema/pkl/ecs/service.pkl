@@ -43,10 +43,22 @@ open class Alarms extends formae.SubResource {
     rollback: Boolean
 }
 
+typealias ThresholdConfigurationType = "COUNT"|"BOUNDED_PERCENT"|"UNBOUNDED_PERCENT"
+
+@aws.SubResourceHint
+open class ThresholdConfiguration extends formae.SubResource {
+    type: ThresholdConfigurationType
+    value: Int
+}
+
 @aws.SubResourceHint
 open class DeploymentCircuitBreaker extends formae.SubResource {
     enable: Boolean
     rollback: Boolean
+    @aws.FieldHint{hasProviderDefault = true}
+    resetOnHealthyTask: Boolean?
+    @aws.FieldHint{hasProviderDefault = true}
+    thresholdConfiguration: ThresholdConfiguration?
 }
 
 @aws.SubResourceHint
