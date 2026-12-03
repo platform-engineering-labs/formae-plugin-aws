@@ -736,6 +736,16 @@
       "pin": "documentation"
     },
     {
+      "key": "ecs/service.pkl#DeploymentCircuitBreaker.resetOnHealthyTask",
+      "disposition": "keep",
+      "pin": "documentation"
+    },
+    {
+      "key": "ecs/service.pkl#DeploymentCircuitBreaker.thresholdConfiguration",
+      "disposition": "keep",
+      "pin": "documentation"
+    },
+    {
       "key": "ecs/service.pkl#DeploymentConfiguration.bakeTimeInMinutes",
       "disposition": "keep",
       "pin": "documentation"
