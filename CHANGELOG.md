@@ -8,6 +8,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Install with `sudo formae plugin install aws` on the host that runs the
 formae agent.
 
+## [0.1.22]
+
+Requires formae >= 0.89.0.
+
+### Fixed
+
+- `AWS::ECS::Service` with a deployment circuit breaker can be rendered back
+  to Pkl again. AWS added `ResetOnHealthyTask` and `ThresholdConfiguration`
+  to `DeploymentConfiguration.DeploymentCircuitBreaker` and returns them on
+  every read, which the schema rejected as unsupported fields. Both are now
+  modelled as `resetOnHealthyTask` and `thresholdConfiguration` (a `type` of
+  `COUNT`, `BOUNDED_PERCENT` or `UNBOUNDED_PERCENT`, and an integer `value`)
+  and treated as provider defaults. AWS defaults them to `true` and
+  `BOUNDED_PERCENT` 50.
+
 ## [0.1.21]
 
 Requires formae >= 0.89.0.
