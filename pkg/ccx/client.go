@@ -246,6 +246,38 @@ func (c *Client) CreateResource(ctx context.Context, request *resource.CreateReq
 	return createResult, nil
 }
 
+// patchAvoidsMapTags checks both ends of a JSON Patch operation. Formae uses
+// an array for Tags, but CloudControl expects a map. A root operation can
+// include Tags even when the path does not mention them.
+func patchAvoidsMapTags(doc string) bool {
+	var ops []struct {
+		Op   string `json:"op"`
+		Path string `json:"path"`
+		From string `json:"from"`
+	}
+	if err := json.Unmarshal([]byte(doc), &ops); err != nil || len(ops) == 0 {
+		return false
+	}
+	safe := func(path string) bool {
+		return strings.HasPrefix(path, "/") && path != "/Tags" && !strings.HasPrefix(path, "/Tags/")
+	}
+	for _, op := range ops {
+		if !safe(op.Path) {
+			return false
+		}
+		switch op.Op {
+		case "copy", "move":
+			if !safe(op.From) {
+				return false
+			}
+		case "add", "remove", "replace", "test":
+		default:
+			return false
+		}
+	}
+	return true
+}
+
 // UpdateResource updates a resource using CloudControl with full request handling
 func (c *Client) UpdateResource(ctx context.Context, request *resource.UpdateRequest) (*resource.UpdateResult, error) {
 	// Check if resource exists first
@@ -260,9 +292,8 @@ func (c *Client) UpdateResource(ctx context.Context, request *resource.UpdateReq
 		return nil, err
 	}
 
-	// For resources where tags are maps, we do not support updates with patch documents
-	if props.RequiresMapTags(request.ResourceType) && request.PatchDocument != nil {
-		errMsg := "update operations for resources with map tags are not supported"
+	if props.RequiresMapTags(request.ResourceType) && request.PatchDocument != nil && !patchAvoidsMapTags(*request.PatchDocument) {
+		errMsg := "expected a valid patch that does not reference map tags or the document root"
 		return &resource.UpdateResult{
 			ProgressResult: &resource.ProgressResult{
 				Operation:       resource.OperationUpdate,
