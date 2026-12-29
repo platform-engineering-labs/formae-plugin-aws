@@ -298,6 +298,50 @@ func TestStatusResource_TGCreateRace_NotRemappedOnUnrelatedMessage(t *testing.T)
 		"InvalidRequest on Create with an unrelated message must not remap — message is the discriminator")
 }
 
+func TestUpdateResource_NodegroupScaling(t *testing.T) {
+	const patch = `[{"op":"replace","path":"/ScalingConfig/DesiredSize","value":2}]`
+	api := new(mockCloudControlAPI)
+	stubExistenceCheck(api, "cluster/workers")
+	var sent []string
+	api.On("UpdateResource", mock.Anything, mock.Anything).Run(capturePatch(&sent)).
+		Return(acceptedUpdate("cluster/workers"), nil).Once()
+
+	result, err := (&Client{api: api}).UpdateResource(t.Context(), &resource.UpdateRequest{
+		ResourceType:  "AWS::EKS::Nodegroup",
+		NativeID:      "cluster/workers",
+		PatchDocument: ptr.Of(patch),
+	})
+	require.NoError(t, err)
+	require.Equal(t, resource.OperationStatusInProgress, result.ProgressResult.OperationStatus)
+	require.Len(t, sent, 1)
+	require.JSONEq(t, patch, sent[0])
+}
+
+func TestUpdateResource_NodegroupRejectsUnsafePatches(t *testing.T) {
+	for name, patch := range map[string]string{
+		"tags":      `[{"op":"replace","path":"/Tags","value":[]}]`,
+		"mixed":     `[{"op":"replace","path":"/ScalingConfig/DesiredSize","value":2},{"op":"remove","path":"/Tags/0"}]`,
+		"copy":      `[{"op":"copy","from":"/Tags/0/Value","path":"/Labels/name"}]`,
+		"move":      `[{"op":"move","from":"/Tags","path":"/Labels"}]`,
+		"root":      `[{"op":"replace","path":"","value":{}}]`,
+		"root copy": `[{"op":"copy","from":"","path":"/Labels"}]`,
+		"malformed": `[`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			api := new(mockCloudControlAPI)
+			stubExistenceCheck(api, "cluster/workers")
+			result, err := (&Client{api: api}).UpdateResource(t.Context(), &resource.UpdateRequest{
+				ResourceType:  "AWS::EKS::Nodegroup",
+				NativeID:      "cluster/workers",
+				PatchDocument: ptr.Of(patch),
+			})
+			require.Error(t, err)
+			require.Equal(t, resource.OperationStatusFailure, result.ProgressResult.OperationStatus)
+			api.AssertNotCalled(t, "UpdateResource", mock.Anything, mock.Anything)
+		})
+	}
+}
+
 func TestUpdateResource_SynchronousSuccess_PopulatesResourceProperties(t *testing.T) {
 	mockAPI := new(mockCloudControlAPI)
 	client := &Client{api: mockAPI}
